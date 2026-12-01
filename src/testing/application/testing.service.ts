@@ -20,6 +20,7 @@ export class TestingService {
         public.security_devices,
         public.password_recovery_codes_data,
         public.email_confirmations,
+        public.user_game_statistics,
         public.users,
         public.questions,
         public.games,

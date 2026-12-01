@@ -7,6 +7,7 @@ import { GameQuestion, GameQuestionList } from '../domain/game-question.entity';
 import { Player, PlayerList } from '../domain/player.entity';
 import { PlayerAnswer } from '../domain/player-answer.entity';
 import { Question, QuestionList } from '../domain/question.entity';
+import { UserGameStatistics } from '../domain/user-game-statistics.entity';
 import { GameStatusDomainDTO } from '../domain/domain-dto/game-status.domain-dto';
 
 /*Репозиторий для квизов.*/
@@ -17,7 +18,8 @@ export class QuizzesRepository {
     @InjectRepository(Game) private gamesRepository: Repository<Game>,
     @InjectRepository(Player) private playersRepository: Repository<Player>,
     @InjectRepository(GameQuestion) private gameQuestionsRepository: Repository<GameQuestion>,
-    @InjectRepository(PlayerAnswer) private playerAnswersRepository: Repository<PlayerAnswer>
+    @InjectRepository(PlayerAnswer) private playerAnswersRepository: Repository<PlayerAnswer>,
+    @InjectRepository(UserGameStatistics) private userGameStatisticsRepository: Repository<UserGameStatistics>
   ) {}
 
   /*Метод для сохранения вопроса в БД.*/
@@ -48,6 +50,11 @@ export class QuizzesRepository {
   /*Метод для сохранения ответа игрока в БД.*/
   public async savePlayerAnswer(playerAnswer: PlayerAnswer): Promise<void> {
     await this.playerAnswersRepository.upsert(playerAnswer, ['id']);
+  }
+
+  /*Метод для сохранения игровой статистики пользователя в БД.*/
+  public async saveUserGameStatistics(userGameStatistics: UserGameStatistics): Promise<void> {
+    await this.userGameStatisticsRepository.save(userGameStatistics);
   }
 
   /*Метод для поиска вопроса по ID в БД.*/
@@ -116,6 +123,11 @@ export class QuizzesRepository {
   /*Метод для подсчета ответов игрока по ID игрока в БД.*/
   public async countPlayerAnswersByPlayerId(playerId: string): Promise<number> {
     return await this.playerAnswersRepository.countBy({ playerId });
+  }
+
+  /*Метод для поиска игровой статистики пользователя его ID в БД.*/
+  public async findUserGameStatisticsByUserId(userId: string): Promise<UserGameStatistics | null> {
+    return this.userGameStatisticsRepository.findOneBy({ userId });
   }
 
   /*Метод для soft удаления вопроса по ID в БД.*/

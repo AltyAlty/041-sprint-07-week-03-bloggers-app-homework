@@ -5,7 +5,7 @@ import { Game } from '../../domain/game.entity';
 import { GameQuestion, GameQuestionList } from '../../domain/game-question.entity';
 import { Player } from '../../domain/player.entity';
 import { Question, QuestionList } from '../../domain/question.entity';
-import { GameOutputDTO, GameStatusOutputDTO } from '../../api/output-dto/game.output-dto';
+import { GameOutputDTO } from '../../api/output-dto/game.output-dto';
 import { CreateQuestionDomainDTO } from '../../domain/domain-dto/create-question.domain-dto';
 import { JoinOrCreateGameCommand } from './join-or-create-game.command';
 import { UsersRepository } from '../../../user/infrastructure/users/users.repository';

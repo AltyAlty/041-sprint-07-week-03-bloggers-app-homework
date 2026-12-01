@@ -3,6 +3,7 @@ import { SETTINGS } from '../../../../core/settings/settings';
 import { GameQuestion } from '../../domain/game-question.entity';
 import { Player, PlayerList } from '../../domain/player.entity';
 import { PlayerAnswer } from '../../domain/player-answer.entity';
+import { UserGameStatistics } from '../../domain/user-game-statistics.entity';
 import { PlayerAnswerOutputDTO, PlayerAnswerStatusOutputDTO } from '../../api/output-dto/player-answer.output-dto';
 import { PlayerAnswerStatusDomainDTO } from '../../domain/domain-dto/player-answer-status.domain-dto';
 import { PlayerWinStatusDomainDTO } from '../../domain/domain-dto/player-win-status.domain-dto';
@@ -113,6 +114,20 @@ export class SendPlayerAnswerToGameQuestionCommandHandler implements ICommandHan
 
           /*Просим репозиторий "QuizzesRepository" сохранить измененного игрока в БД.*/
           await this.quizzesRepository.savePlayer(gamePlayer);
+
+          /*Просим репозиторий "QuizzesRepository" сохранить измененного игрока в БД.*/
+          await this.quizzesRepository.savePlayer(gamePlayer);
+
+          /*Просим репозиторий "QuizzesRepository" найти игровую статистику пользователя по ID пользователя в БД.*/
+          let userGameStatistics: UserGameStatistics | null =
+            await this.quizzesRepository.findUserGameStatisticsByUserId(gamePlayer.userId);
+
+          /*Если игровая статистика пользователя не была найдена, то просим сущность "UserGameStatistics" создать ее.*/
+          if (!userGameStatistics) userGameStatistics = UserGameStatistics.create(gamePlayer.userId);
+          /*Обновляем статистику.*/
+          userGameStatistics.update({ score: gamePlayer.score, winStatus: gamePlayer.winStatus! });
+          /*Просим репозиторий "QuizzesRepository" сохранить игровую статистику пользователя в БД.*/
+          await this.quizzesRepository.saveUserGameStatistics(userGameStatistics);
         }
 
         /*Завершаем игру.*/

@@ -1,7 +1,8 @@
-Запросы для создания БД для этого приложения. Запросы на создание индексов сделаны на основе сущностей и миграций №2-6,
-так как миграция №1 является инициализационной, а миграции №2-6 дополняют миграцию №1 добавлением индексов, которые не
-могут быть сгенерированы средствами TypeORM. В рамках текущего проекта нужен только первый запрос для создания самой БД,
-так как заполнение БД таблицами и индексами идет через сущности и миграции:
+Запросы для создания БД для этого приложения. Запросы на создание индексов сделаны на основе сущностей и миграций №2-7,
+так как миграция №1 является инициализационной, миграции №2-6 дополняют миграцию №1 добавлением индексов, которые не
+могут быть сгенерированы средствами TypeORM, а миграций №7 дополняет миграцию №1 добавлением таблицы
+"user_game_statistics". В рамках текущего проекта нужен только первый запрос для создания самой БД, так как заполнение
+БД таблицами и индексами идет через сущности и миграции:
 
 CREATE DATABASE "041-s-07-w-03-bloggers-app-hw"
 	WITH
@@ -263,6 +264,20 @@ CREATE TABLE public.player_answers (
         REFERENCES public.game_questions (id) MATCH SIMPLE
         ON UPDATE NO ACTION
         ON DELETE NO ACTION
+);
+
+CREATE TABLE public.user_game_statistics (
+    id           UUID          NOT NULL PRIMARY KEY,
+    user_id      UUID          NOT NULL UNIQUE REFERENCES public.users (id) MATCH SIMPLE ON UPDATE NO ACTION ON DELETE NO ACTION,
+    sum_score    INTEGER       NOT NULL DEFAULT 0,
+    avg_scores   NUMERIC(4, 2) NOT NULL DEFAULT 0,
+    games_count  INTEGER       NOT NULL DEFAULT 0,
+    wins_count   INTEGER       NOT NULL DEFAULT 0,
+    losses_count INTEGER       NOT NULL DEFAULT 0,
+    draws_count  INTEGER       NOT NULL DEFAULT 0,
+    CONSTRAINT "CHK_user_game_statistics_values_non_negative"            CHECK ("sum_score" >= 0 AND "games_count" >= 0 AND "wins_count" >= 0 AND "losses_count" >= 0 AND "draws_count" >= 0),
+    CONSTRAINT "CHK_user_game_statistics_games_count_equals_results_sum" CHECK ("games_count" = "wins_count" + "losses_count" + "draws_count"),
+    CONSTRAINT "CHK_user_game_statistics_avg_scores_matches_sum_score"   CHECK ("avg_scores" = COALESCE(ROUND("sum_score"::numeric / NULLIF("games_count", 0), 2), 0))
 );
 
 CREATE INDEX        "IDX_blogs_name"                                    ON public.blogs            ("name");

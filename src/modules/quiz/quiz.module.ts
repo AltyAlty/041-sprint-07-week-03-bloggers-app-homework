@@ -6,6 +6,7 @@ import { GameQuestion } from './domain/game-question.entity';
 import { Player } from './domain/player.entity';
 import { PlayerAnswer } from './domain/player-answer.entity';
 import { Question } from './domain/question.entity';
+import { UserGameStatistics } from './domain/user-game-statistics.entity';
 import { CoreModule } from '../../core/core.module';
 import { UserModule } from '../user/user.module';
 import { PairGameQuizController } from './api/pair-quiz-game.controller';
@@ -20,6 +21,7 @@ import { GetCurrentGameQueryHandler } from './application/queries/get-current-ga
 import { GetGameByGameIdAndUserIdQueryHandler } from './application/queries/get-game-by-game-id-and-user-id.query-handler';
 import { GetGameListByUserIdQueryHandler } from './application/queries/get-game-list-by-user-id.query-handler';
 import { GetQuestionListQueryHandler } from './application/queries/get-question-list.query-handler';
+import { GetTopUserGameStatisticsListQueryHandler } from './application/queries/get-top-user-game-statistics-list.query-handler';
 import { GetUserGameStatisticsByUserIdQueryHandler } from './application/queries/get-user-game-statistics-by-user-id.query-handler';
 import { QuizzesRepository } from './infrastructure/quizzes.repository';
 import { QuizzesQueryRepository } from './infrastructure/quizzes.query-repository';
@@ -29,7 +31,7 @@ import { QuizzesQueryRepository } from './infrastructure/quizzes.query-repositor
   imports: [
     CoreModule,
     PassportModule.register({ defaultStrategy: 'access-jwt' }),
-    TypeOrmModule.forFeature([Question, Game, Player, GameQuestion, PlayerAnswer]),
+    TypeOrmModule.forFeature([Question, Game, Player, GameQuestion, PlayerAnswer, UserGameStatistics]),
     UserModule,
   ],
   controllers: [PairGameQuizController, QuizQuestionsSaController],
@@ -45,6 +47,7 @@ import { QuizzesQueryRepository } from './infrastructure/quizzes.query-repositor
     GetGameByGameIdAndUserIdQueryHandler,
     GetGameListByUserIdQueryHandler,
     GetUserGameStatisticsByUserIdQueryHandler,
+    GetTopUserGameStatisticsListQueryHandler,
     QuizzesRepository,
     QuizzesQueryRepository,
   ],

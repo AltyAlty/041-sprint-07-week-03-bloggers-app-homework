@@ -7,12 +7,12 @@ import { GameQuestion, GameQuestionList } from '../domain/game-question.entity';
 import { Player } from '../domain/player.entity';
 import { PlayerAnswer, PlayerAnswerList } from '../domain/player-answer.entity';
 import { Question, QuestionList } from '../domain/question.entity';
+import { UserGameStatistics, UserGameStatisticsList } from '../domain/user-game-statistics.entity';
 import { SortDirectionInputDTO } from '../../../core/pagination/input-dto/sort-direction.input-dto';
 import { GetGameListQueryInputDTO } from '../api/input-dto/query/get-game-list-query.input-dto';
 import { GetQuestionListQueryInputDTO } from '../api/input-dto/query/get-question-list-query.input-dto';
+import { GetTopUserGameStatisticsListQueryInputDTO } from '../api/input-dto/query/get-top-user-game-statistics-list-query.input-dto';
 import { PublishedStatusQueryInputDTO } from '../api/input-dto/query/published-status-query.input-dto';
-import { UserGameStatisticsOutputDTO } from '../api/output-dto/user-game-statistics.output-dto';
-import { PlayerWinStatusDomainDTO } from '../domain/domain-dto/player-win-status.domain-dto';
 
 /*Query-репозиторий для квизов.*/
 @Injectable()
@@ -22,7 +22,8 @@ export class QuizzesQueryRepository {
     @InjectRepository(Game) private gamesRepository: Repository<Game>,
     @InjectRepository(Player) private playersRepository: Repository<Player>,
     @InjectRepository(GameQuestion) private gameQuestionsRepository: Repository<GameQuestion>,
-    @InjectRepository(PlayerAnswer) private playerAnswersRepository: Repository<PlayerAnswer>
+    @InjectRepository(PlayerAnswer) private playerAnswersRepository: Repository<PlayerAnswer>,
+    @InjectRepository(UserGameStatistics) private userGameStatisticsRepository: Repository<UserGameStatistics>
   ) {}
 
   /*Метод для поиска игры по ID в БД.*/
@@ -175,58 +176,54 @@ export class QuizzesQueryRepository {
     return { items, totalCount };
   }
 
-  /*Метод для поиска игровой статистики пользователя по ID пользователя в БД.*/
-  public async findUserGameStatistics(userId: string): Promise<UserGameStatisticsOutputDTO> {
-    /*Считаем в одном запросе по таблице "players" агрегаты для каждого завершенного игрока пользователя.*/
-    const rawStatistics: {
-      sumScore: string;
-      avgScores: string;
-      gamesCount: string;
-      winsCount: string;
-      lossesCount: string;
-      drawsCount: string;
-    } = (await this.playersRepository
-      /*Создаем запрос к таблице "players" с псевдонимом "player".*/
-      .createQueryBuilder('player')
-      /*Считаем сумму очков по всем найденным строкам таблицы "players" (0, если строк нет) и кладем в свойство
-      "sumScore".*/
-      .select('COALESCE(SUM(player.score), 0)', 'sumScore')
-      /*Считаем среднее количество очков по всем найденным строкам таблицы "players", округляем до 2 знаков (0, если
-      строк нет) и кладем в свойство "avgScores".*/
-      .addSelect('COALESCE(ROUND(AVG(player.score), 2), 0)', 'avgScores')
-      /*Считаем количество всех найденных строк таблицы "players" и кладем в свойство "gamesCount".*/
-      .addSelect('COUNT(*)', 'gamesCount')
-      /*Считаем количество найденных строк таблицы "players", у которых "winStatus" равен значению параметра "win", и
-      кладем в свойство "winsCount".*/
-      .addSelect('COUNT(*) FILTER (WHERE player.winStatus = :win)', 'winsCount')
-      /*Считаем количество найденных строк таблицы "players", у которых "winStatus" равен значению параметра "loss", и
-      кладем в свойство "lossesCount".*/
-      .addSelect('COUNT(*) FILTER (WHERE player.winStatus = :loss)', 'lossesCount')
-      /*Считаем количество найденных строк таблицы "players", у которых "winStatus" равен значению параметра "draw", и
-      кладем в свойство "drawsCount".*/
-      .addSelect('COUNT(*) FILTER (WHERE player.winStatus = :draw)', 'drawsCount')
-      /*Оставляем только строки таблицы "players", у которых "userId" равен ID пользователя.*/
-      .where('player.userId = :userId', { userId })
-      /*Дополнительно оставляем только строки таблицы "players" завершенных игр.*/
-      .andWhere('player.winStatus IS NOT NULL')
-      /*Передаем значения параметров "win", "loss" и "draw", которые используются в условиях клаузы "FILTER".*/
-      .setParameters({
-        win: PlayerWinStatusDomainDTO.Win,
-        loss: PlayerWinStatusDomainDTO.Lose,
-        draw: PlayerWinStatusDomainDTO.Draw,
-      })
-      /*Выполняем запрос и получаем сырую строку в виде обычного объекта, а не сущности. Поскольку клауза "GROUP BY" не
-      используется, то строка всегда приходит одна, поэтому указываем что она всегда есть.*/
-      .getRawOne())!;
+  /*Метод для поиска игровой статистики пользователя его ID в БД.*/
+  public async findUserGameStatisticsByUserId(userId: string): Promise<UserGameStatistics | null> {
+    return this.userGameStatisticsRepository.findOneBy({ userId });
+  }
 
-    return {
-      sumScore: Number(rawStatistics.sumScore),
-      avgScores: Number(rawStatistics.avgScores),
-      gamesCount: Number(rawStatistics.gamesCount),
-      winsCount: Number(rawStatistics.winsCount),
-      lossesCount: Number(rawStatistics.lossesCount),
-      drawsCount: Number(rawStatistics.drawsCount),
+  /*Метод для поиска топа игровых статистик пользователей в БД.*/
+  public async findTopUserGameStatisticsList(
+    dto: GetTopUserGameStatisticsListQueryInputDTO
+  ): Promise<{ items: UserGameStatisticsList; totalCount: number }> {
+    /*Переменная "skip" обозначает сколько записей надо пропустить перед тем, как начать отдавать запрошенную страницу
+    "pageNumber".*/
+    const skip: number = dto.calculateSkip();
+
+    /*Собираем запрос на получение игровых статистик пользователей вместе с пользователями.*/
+    const queryBuilder: SelectQueryBuilder<UserGameStatistics> = this.userGameStatisticsRepository
+      /*В качестве основной таблицы берем таблицу "user_game_statistics" с псевдонимом "userGameStatistics".*/
+      .createQueryBuilder('userGameStatistics')
+      /*К таблице "user_game_statistics" присоединяем таблицу "users" при помощи клаузы "INNER JOIN" и для каждой
+      игровой статистики пользователя кладем ее пользователя в свойство "userGameStatistics.user".*/
+      .innerJoinAndSelect('userGameStatistics.user', 'user');
+
+    /*Создаем список допустимых полей для сортировки в целях защиты от SQL-инъекций.*/
+    const allowedSortFields: Record<string, string> = {
+      sumScore: 'userGameStatistics.sumScore',
+      avgScores: 'userGameStatistics.avgScores',
+      gamesCount: 'userGameStatistics.gamesCount',
+      winsCount: 'userGameStatistics.winsCount',
+      lossesCount: 'userGameStatistics.lossesCount',
+      drawsCount: 'userGameStatistics.drawsCount',
     };
+
+    /*Для каждой строки из массива "dto.sort" добавляем в запрос один критерий сортировки: поле и направление для клаузы
+    "ORDER BY". Строки таблицы "user_game_statistics" сначала сортируются по первому критерию. Если у нескольких строк
+    значение по первому критерию одинаковое, то они сортируются между собой по второму критерию, и так далее.*/
+    dto.sort.forEach((sortItem: string, index: number): void => {
+      const [field, direction]: string[] = sortItem.split(' ');
+      const sortDirection: 'ASC' | 'DESC' = direction === 'asc' ? 'ASC' : 'DESC';
+      if (index === 0) queryBuilder.orderBy(allowedSortFields[field], sortDirection);
+      else queryBuilder.addOrderBy(allowedSortFields[field], sortDirection);
+    });
+
+    /*Добавляем последнее поле сортировки по "id", чтобы порядок игровых статистик пользователей с равными значениями
+    был всегда одинаковым, иначе они могут повторяться или пропадать между страницами, и применяем пагинацию.*/
+    queryBuilder.addOrderBy('userGameStatistics.id', 'ASC').skip(skip).take(dto.pageSize);
+    /*Последовательно выполняем запрос данных и подсчет общего количества элементов.*/
+    const [items, totalCount]: [UserGameStatisticsList, number] = await queryBuilder.getManyAndCount();
+    /*Возвращаем данные по топу игровых статистик пользователей.*/
+    return { items, totalCount };
   }
 
   /*Создаем метод, который ставит символ "\" перед символами "\", "%" и "_" в строке. Это нужно, так как в SQL-операторе
